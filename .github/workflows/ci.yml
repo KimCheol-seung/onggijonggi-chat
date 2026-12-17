@@ -70,7 +70,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
+
+      # 라이브러리 캐시를 flyway-postgres와 다른 키로 둔다(이슈 #495). setup-java의 cache: gradle은 두 작업에
+      # 같은 키를 주는데, 먼저 끝나는 flyway-postgres가 테스트 의존성이 빠진 캐시를 저장하면 backend는 같은 키라
+      # 저장하지 못한다 — 그래서 빠진 라이브러리를 매번 Maven Central에서 받다가 429로 실패했다.
+      # restore-keys: build.gradle이 바뀌어 키가 달라져도 직전 backend 캐시를 풀어, 새로 늘어난 라이브러리만 받는다.
+      # build-cache-1(태스크 결과 캐시, gradle.properties의 org.gradle.caching)은 뺀다 — 넣으면 코드가 안 바뀐
+      # 모듈의 테스트가 FROM-CACHE로 건너뛰어져, CI가 테스트를 돌리지 않고 통과할 수 있다.
+      - name: Gradle 라이브러리 캐시
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            !~/.gradle/caches/build-cache-1
+          key: gradle-backend-${{ runner.os }}-${{ hashFiles('backend/**/*.gradle*', 'backend/**/gradle-wrapper.properties') }}
+          restore-keys: gradle-backend-${{ runner.os }}-
 
       # gradlew가 실행 권한 없이(100644) 커밋돼 있어 체크아웃 직후에는 바로 돌릴 수 없다.
       # backend/api/Dockerfile도 같은 이유로 chmod를 한다.
