@@ -9,5 +9,7 @@ dependencies {
 
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testImplementation 'io.projectreactor:reactor-test'
+	// [포크 테스트용] 라이브러리를 추가하면 캐시 이름표가 바뀌어도 직전 캐시를 풀고 이것만 받는지 확인한다.
+	testImplementation 'org.apache.commons:commons-math3:3.6.1'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
