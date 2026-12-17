@@ -75,8 +75,9 @@ jobs:
       # 같은 키를 주는데, 먼저 끝나는 flyway-postgres가 테스트 의존성이 빠진 캐시를 저장하면 backend는 같은 키라
       # 저장하지 못한다 — 그래서 빠진 라이브러리를 매번 Maven Central에서 받다가 429로 실패했다.
       # restore-keys: build.gradle이 바뀌어 키가 달라져도 직전 backend 캐시를 풀어, 새로 늘어난 라이브러리만 받는다.
-      # build-cache-1(태스크 결과 캐시, gradle.properties의 org.gradle.caching)은 뺀다 — 넣으면 코드가 안 바뀐
-      # 모듈의 테스트가 FROM-CACHE로 건너뛰어져, CI가 테스트를 돌리지 않고 통과할 수 있다.
+      # 태스크 결과 캐시(gradle.properties의 org.gradle.caching)는 아래 빌드에서 --no-build-cache로 끈다 —
+      # 켜 두면 그 결과가 이 캐시에 같이 저장돼, 다음 실행에서 코드가 안 바뀐 모듈의 테스트가 FROM-CACHE로
+      # 건너뛰어진다. path에 !~/.gradle/caches/build-cache-1을 넣어 빼 보았으나 caches 폴더째 저장돼 빠지지 않았다.
       - name: Gradle 라이브러리 캐시
         id: gradle-cache
         uses: actions/cache@v4
@@ -84,7 +85,6 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-            !~/.gradle/caches/build-cache-1
           key: gradle-backend-${{ runner.os }}-${{ hashFiles('backend/**/*.gradle*', 'backend/**/gradle-wrapper.properties') }}
           restore-keys: gradle-backend-${{ runner.os }}-
 
@@ -94,17 +94,18 @@ jobs:
         working-directory: backend
         run: chmod +x gradlew
 
+      # --no-build-cache: 테스트를 매번 실제로 돌린다(위 "Gradle 라이브러리 캐시" 설명 참고).
       - name: 빌드·테스트
         if: steps.gradle-cache.outputs.cache-hit != 'true'
         working-directory: backend
-        run: ./gradlew build --no-daemon
+        run: ./gradlew build --no-daemon --no-build-cache
 
       # [포크 테스트용] 캐시 키가 정확히 맞으면 Maven Central 없이(--offline) 빌드한다 —
       # 통과하면 캐시에 빌드·테스트에 필요한 라이브러리가 다 들어 있다는 뜻이다.
       - name: 빌드·테스트 (오프라인, 캐시 적중)
         if: steps.gradle-cache.outputs.cache-hit == 'true'
         working-directory: backend
-        run: ./gradlew build --no-daemon --offline
+        run: ./gradlew build --no-daemon --offline --no-build-cache
 
       # ThreadDumpOnStallExtension(이슈 #107)이 실패한 테스트에 한해서만 남기는 스레드 덤프.
       # 평소엔 디렉터리 자체가 안 생기므로 if-no-files-found: ignore로 조용히 건너뛴다.
